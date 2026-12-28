@@ -4,12 +4,18 @@ async function main() {
     chunks.push(chunk);
   }
   const toolArgs = JSON.parse(Buffer.concat(chunks).toString());
+  const input = toolArgs.tool_input ?? {};
 
-  // readPath is the path to the file that Claude is trying to read
-  const readPath =
-    toolArgs.tool_input?.file_path || toolArgs.tool_input?.path || "";
+  // Read uses file_path, Grep uses path and glob, Bash uses command
+  const candidates = [input.file_path, input.path, input.glob, input.command];
 
-  // TODO: ensure Claude isn't trying to read the .env file
+  // Matches .env and .env.local, but not process.env or .environment
+  const envFile = /(^|[^\w.)\]])\.env(?![\w-])/;
+
+  if (candidates.some((value) => value && envFile.test(value))) {
+    console.error("You cannot read the .env file");
+    process.exit(2);
+  }
 }
 
 main();
