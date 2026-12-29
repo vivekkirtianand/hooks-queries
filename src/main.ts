@@ -1,6 +1,7 @@
 import { open } from "sqlite";
 import sqlite3 from "sqlite3";
 
+import { sendPendingOrderAlerts } from "./order_alerts";
 import { createSchema } from "./schema";
 
 async function main() {
@@ -10,6 +11,13 @@ async function main() {
   });
 
   await createSchema(db);
+
+  const alertCount = await sendPendingOrderAlerts(db);
+  console.log(`Orders pending too long: ${alertCount}`);
 }
 
-main();
+main().catch((err) => {
+  console.error(err);
+  // Non-zero exit code so cron can detect the failure
+  process.exitCode = 1;
+});

@@ -107,22 +107,37 @@ export async function fetchCustomerOrders(
   return rows;
 }
 
-export async function getPendingOrders(db: Database): Promise<any[]> {
+export interface PendingOrder {
+  order_id: number;
+  order_number: string;
+  created_at: string;
+  total_amount: number;
+  customer_name: string;
+  phone: string | null;
+  days_since_created: number;
+}
+
+export async function getPendingOrders(
+  db: Database,
+  olderThanDays: number = 0
+): Promise<PendingOrder[]> {
   const query = `
     SELECT 
-        o.order_id,
-        o.order_date,
+        o.id as order_id,
+        o.order_number,
+        o.created_at,
         o.total_amount,
         c.first_name || ' ' || c.last_name as customer_name,
         c.phone,
-        julianday('now') - julianday(o.order_date) as days_since_created
+        julianday('now') - julianday(o.created_at) as days_since_created
     FROM orders o
-    JOIN customers c ON o.customer_id = c.customer_id
+    JOIN customers c ON o.customer_id = c.id
     WHERE o.status = 'pending'
-    ORDER BY o.order_date
+      AND julianday('now') - julianday(o.created_at) > ?
+    ORDER BY o.created_at
     `;
 
-  const rows = await db.all(query, []);
+  const rows = await db.all<PendingOrder[]>(query, [olderThanDays]);
   return rows;
 }
 
